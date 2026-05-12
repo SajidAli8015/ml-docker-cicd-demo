@@ -1,0 +1,52 @@
+# docker-compose.prod.yml
+# Production configuration — pulls pre-built images from Docker Hub.
+# No source code or build tools needed on the target machine.
+#
+# Usage:
+#   curl -O https://raw.githubusercontent.com/SajidAli8015/ml-docker-cicd-demo/main/docker-compose.prod.yml
+#   docker compose -f docker-compose.prod.yml up -d
+#
+# Images are built and pushed by GitHub Actions on every merge to main.
+# Each image is tagged with :latest AND :<git-sha> for rollback capability.
+
+version: '3.8'
+
+services:
+
+  backend:
+    # Pull directly from Docker Hub — no build step required.
+    # CI/CD bakes the trained model artifacts into this image.
+    image: sajidali8015/ml-docker-cicd-demo-backend:latest
+    container_name: churn-backend
+    ports:
+      - "8000:8000"
+    environment:
+      - ENV=production
+    # Always restart on failure or host reboot — essential for production.
+    restart: always
+    networks:
+      - churn-net
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 10s
+
+  frontend:
+    image: sajidali8015/ml-docker-cicd-demo-frontend:latest
+    container_name: churn-frontend
+    ports:
+      - "8501:8501"
+    environment:
+      - API_URL=http://backend:8000
+    restart: always
+    depends_on:
+      backend:
+        condition: service_healthy
+    networks:
+      - churn-net
+
+networks:
+  churn-net:
+    driver: bridge

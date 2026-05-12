@@ -1,0 +1,60 @@
+version: '3.8'
+
+services:
+
+  backend:
+    # Build context is the project ROOT (not ./backend) so the Dockerfile
+    # can reach model/artifacts/ which lives outside the backend/ folder.
+    # If context were ./backend, the COPY model/artifacts/ instruction would fail.
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    image: sajidali8015/ml-docker-cicd-demo-backend:latest
+    # Explicit container name makes docker logs / docker exec commands predictable.
+    # Without this, Docker generates a random name like "ml-docker-cicd-demo-backend-1".
+    container_name: churn-backend
+    ports:
+      - "8000:8000"
+    environment:
+      - ENV=development
+    networks:
+      - churn-net
+    # Healthcheck polls GET /health every 30 seconds.
+    # Docker marks the container "healthy" only after 3 consecutive successes.
+    # The frontend's depends_on uses condition: service_healthy so it waits
+    # for the backend to be READY (not just started) before accepting traffic.
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s  # grace period before first health check
+
+  frontend:
+    build:
+      context: .
+      dockerfile: frontend/Dockerfile
+    image: sajidali8015/ml-docker-cicd-demo-frontend:latest
+    container_name: churn-frontend
+    ports:
+      - "8501:8501"
+    environment:
+      # Containers on the same Docker network reach each other by service name.
+      # "backend" here resolves to the backend container's IP automatically.
+      # This is why we use a named network — without it, service-name DNS
+      # resolution doesn't work between containers.
+      - API_URL=http://backend:8000
+    # service_healthy (not service_started) ensures the frontend only starts
+    # after the backend has passed its health check. This prevents the frontend
+    # from showing connection errors on startup while the backend is still loading.
+    depends_on:
+      backend:
+        condition: service_healthy
+    networks:
+      - churn-net
+
+# Named bridge network so both containers share a private DNS namespace.
+# Without a named network, containers can't find each other by service name.
+networks:
+  churn-net:
+    driver: bridge
