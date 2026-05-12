@@ -56,11 +56,11 @@ jobs:
 
     steps:
       - name: Checkout code
-        uses: actions/checkout@v3
+        uses: actions/checkout@v4
         # Checks out the full repository including data/churn.csv
 
       - name: Set up Python 3.11
-        uses: actions/setup-python@v4
+        uses: actions/setup-python@v5
         with:
           python-version: '3.11'
 
@@ -100,7 +100,7 @@ jobs:
         uses: actions/checkout@v3
 
       - name: Set up Python 3.11
-        uses: actions/setup-python@v4
+        uses: actions/checkout@v5
         with:
           python-version: '3.11'
 
@@ -114,7 +114,7 @@ jobs:
         # files exist before the Docker build COPY instruction runs.
 
       - name: Log in to Docker Hub
-        uses: docker/login-action@v2
+        uses: docker/login-action@v3
         with:
           username: ${{ secrets.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
@@ -122,7 +122,7 @@ jobs:
           # Never hardcode credentials in workflow files.
 
       - name: Build and push backend image
-        uses: docker/build-push-action@v4
+        uses: docker/build-push-action@v6
         with:
           context: .
           file: backend/Dockerfile
@@ -134,7 +134,7 @@ jobs:
           # :<sha>   — permanent snapshot for rollbacks
 
       - name: Build and push frontend image
-        uses: docker/build-push-action@v4
+        uses: docker/build-push-action@v6
         with:
           context: .
           file: frontend/Dockerfile
